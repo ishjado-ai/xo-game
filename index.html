@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Ish Jado — </title>
+<style>
+  :root{
+    --bg:#071022; --accent:#00d1b2; --muted:#9aa7b2;
+    --panel: rgba(255,255,255,0.02);
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; background:linear-gradient(180deg,var(--bg),#04121a);
+    display:flex; align-items:center; justify-content:center; padding:28px; color:#e8fbf3;
+  }
+  .app{
+    width:100%; max-width:520px; background:var(--panel); border-radius:14px; padding:20px;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.6);
+  }
+  header{text-align:center;margin-bottom:8px}
+  .logo{display:inline-block;padding:8px 14px;border-radius:10px;background:linear-gradient(45deg,var(--accent),#007bff);font-weight:900;color:#02121a}
+  .brand{margin-top:10px;font-size:20px;font-weight:800;color:var(--accent);text-transform:uppercase}
+  .modes{display:flex;gap:12px;justify-content:center;margin:16px 0}
+  .modes button{padding:10px 16px;border-radius:10px;border:0;cursor:pointer;font-weight:700;background:var(--accent);color:#04121a}
+  .modes button.secondary{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.04)}
+  .board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:14px;justify-items:center}
+  .cell{width:100px;height:100px;border-radius:12px;background:rgba(255,255,255,0.02);display:flex;align-items:center;justify-content:center;font-size:48px;font-weight:800;color:#dff6f0;cursor:pointer;user-select:none}
+  .cell.x{color:#8be9ff}
+  .cell.o{color:#ffd7b3}
+  .cell.disabled{cursor:default;opacity:0.95}
+  .cell.win{box-shadow:0 8px 30px rgba(255,206,0,0.12);background:linear-gradient(180deg, rgba(255,206,0,0.06), rgba(255,206,0,0.02))}
+  .status{margin-top:12px;text-align:center;color:var(--muted);font-weight:700}
+  .scores{display:flex;justify-content:space-around;margin-top:12px}
+  .score-box{background:rgba(0,0,0,0.08);padding:8px 14px;border-radius:10px;font-weight:800}
+  footer{margin-top:12px;text-align:center;color:var(--muted);font-size:12px}
+  @media (max-width:480px){
+    .cell{width:72px;height:72px;font-size:36px}
+    .board{gap:8px}
+  }
+</style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="Ish Jado Tic Tac Toe">
+    <header>
+      <div class="logo">IJ</div>
+      <div class="brand">Ish Jado Games Limited</div>
+    </header>
+
+    <div class="modes">
+      <button id="btn-ai">Play vs AI</button>
+      <button id="btn-local" class="secondary">Play with Friend</button>
+      <button id="btn-reset" class="secondary">Reset Scores</button>
+    </div>
+
+    <div id="board" class="board" aria-hidden="false">
+      <!-- cells added by JS -->
+    </div>
+
+    <div class="status" id="status">Choose mode to start</div>
+
+    <div class="scores">
+      <div class="score-box" id="score-x">X: 0</div>
+      <div class="score-box" id="score-o">O: 0</div>
+    </div>
+
+    <footer>Made with ♥ by Ish Jado</footer>
+  </div>
+
+<script>
+(() => {
+  // ======== elements ========
+  const boardEl = document.getElementById('board');
+  const btnAI = document.getElementById('btn-ai');
+  const btnLocal = document.getElementById('btn-local');
+  const btnReset = document.getElementById('btn-reset');
+  const statusEl = document.getElementById('status');
+  const scoreXEl = document.getElementById('score-x');
+  const scoreOEl = document.getElementById('score-o');
+
+  // ======== state ========
+  let board = Array(9).fill(null); // null | 'X' | 'O'
+  let current = 'X';
+  let mode = null; // 'ai' | 'local'
+  let gameOver = false;
+  let scores = { X: 0, O: 0 };
+
+  // Human-like AI parameters (tweak here)
+  const HUMAN_AI = {
+    strongRate: 0.75,    // 75% follow strong heuristics
+    mistakeRate: 0.15,   // 15% plausible mistake (suboptimal)
+    blunderRate: 0.10,   // 10% of mistake choices are bigger blunders (rare)
+    minThink: 350,       // ms
+    maxThink: 1200       // ms
+  };
+
+  const winLines = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  // ======== helpers ========
+  function createBoardUI(){
+    boardEl.innerHTML = '';
+    for(let i=0;i<9;i++){
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.index = i;
+      cell.setAttribute('role','button');
+      cell.setAttribute('aria-label', `Cell ${i+1}`);
+      cell.addEventListener('click', onCellClick);
+      boardEl.appendChild(cell);
+    }
+  }
+
+  function updateUI(){
+    for(let i=0;i<9;i++){
+      const el = boardEl.children[i];
+      el.textContent = board[i] || '';
+      el.classList.remove('x','o','disabled','win');
+      if(board[i]) el.classList.add(board[i].toLowerCase());
+      if(board[i] || gameOver) el.classList.add('disabled');
+    }
+    scoreXEl.textContent = `X: ${scores.X}`;
+    scoreOEl.textContent = `O: ${scores.O}`;
+  }
+
+  function setStatus(msg){
+    statusEl.textContent = msg;
+  }
+
+  function availableMoves(b = board){
+    return b.map((v,i)=> v === null ? i : null).filter(x => x !== null);
+  }
+
+  function cloneBoard(b){ return b.slice(); }
+
+  function checkWinner(b = board){
+    for(const [a,b1,c] of winLines){
+      if(b[a] && b[a] === b[b1] && b[a] === b[c]) return b[a];
+    }
+    if(b.every(Boolean)) return 'draw';
+    return null;
+  }
+
+  function highlightWin(line){
+    line.forEach(i => boardEl.children[i].classList.add('win'));
+  }
+  function findWinLineForPlayer(b, player){
+    for(const [a,b1,c] of winLines){
+      if(b[a] === player && b[b1] === player && b[c] === player) return [a,b1,c];
+      if(b[a] === player && b[b1] === player && b[c] === null) return [a,b1,c];
+      if(b[a] === player && b[c] === player && b[b1] === null) return [a,b1,c];
+      if(b[b1] === player && b[c] === player && b[a] === null) return [a,b1,c];
+    }
+    return null;
+  }
+
+  // ======== Heuristic helpers ========
+  function findWinningMove(b, player){
+    // return index that makes player win immediately
+    for(const [a,b1,c] of winLines){
+      const vals = [b[a], b[b1], b[c]];
+      const empties = [a,b1,c].filter((_,i)=> vals[i] === null);
+      const countPlayer = vals.filter(v=> v === player).length;
+      if(countPlayer === 2 && empties.length === 1) return empties[0];
+    }
+    return null;
+  }
+
+  function findForkMove(b, player){
+    // simple fork detection: choose a move that creates two winning possibilities
+    const avail = availableMoves(b);
+    for(const idx of avail){
+      const temp = b.slice();
+      temp[idx] = player;
+      let wins = 0;
+      for(const [a,b1,c] of winLines){
+        const vals = [temp[a], temp[b1], temp[c]];
+        if(vals.filter(v=> v === player).length === 2 && vals.includes(null)) wins++;
+      }
+      if(wins >= 2) return idx;
+    }
+    return null;
+  }
+
+  function findOppositeCorner(b, opponent){
+    const pairs = [[0,8],[2,6],[6,2],[8,0]];
+    for(const [corner, opposite] of pairs){
+      if(b[corner] === opponent && b[opposite] === null) return opposite;
+    }
+    return null;
+  }
+
+  function findEmptyCorner(b){
+    const corners = [0,2,6,8];
+    for(const c of corners) if(b[c] === null) return c;
+    return null;
+  }
+
+  function findEmptySide(b){
+    const sides = [1,3,5,7];
+    for(const s of sides) if(b[s] === null) return s;
+    return null;
+  }
+
+  // ======== Human-like move chooser ========
+  function chooseHumanLikeMove(b){
+    // If board full or game over, return
+    const avail = availableMoves(b);
+    if(avail.length === 0) return null;
+
+    // Decide whether to play strongly or make a mistake
+    const r = Math.random();
+
+    // Strong play path (heuristic)
+    if(r < HUMAN_AI.strongRate){
+      // 1) Win if possible
+      let idx = findWinningMove(b, 'O');
+      if(idx !== null) return idx;
+
+      // 2) Block if opponent can win
+      idx = findWinningMove(b, 'X');
+      if(idx !== null) return idx;
+
+      // 3) Create a fork
+      idx = findForkMove(b, 'O');
+      if(idx !== null) return idx;
+
+      // 4) Block opponent's fork: try to block strategies
+      idx = findForkMove(b, 'X');
+      if(idx !== null){
+        // try to occupy a move that forces a block - try center then sides then corners
+        if(b[4] === null) return 4;
+        const side = findEmptySide(b);
+        if(side !== null) return side;
+      }
+
+      // 5) Take center
+      if(b[4] === null) return 4;
+
+      // 6) Opposite corner
+      idx = findOppositeCorner(b, 'X');
+      if(idx !== null) return idx;
+
+      // 7) Empty corner
+      idx = findEmptyCorner(b);
+      if(idx !== null) return idx;
+
+      // 8) Empty side
+      idx = findEmptySide(b);
+      if(idx !== null) return idx;
+
+      // fallback random
+      return avail[Math.floor(Math.random()*avail.length)];
+    }
+
+    // Mistake path (suboptimal but plausible)
+    //  - small chance of big blunder: choose a random cell that is not best
+    //  - otherwise choose plausible but non-optimal: pick side/corner ignoring fork opportunities
+    if(r < HUMAN_AI.strongRate + HUMAN_AI.mistakeRate){
+      // occasionally blunder (bigger mistakes)
+      const isBlunder = Math.random() < HUMAN_AI.blunderRate;
+      if(isBlunder){
+        // pick a totally random available move
+        return avail[Math.floor(Math.random()*avail.length)];
+      } else {
+        // pick from less optimal choices: prefer sides/corners but ignore some heuristics
+        const choices = [];
+        // add sides first (less optimal)
+        const sides = [1,3,5,7].filter(i => b[i] === null);
+        const corners = [0,2,6,8].filter(i => b[i] === null);
+        if(sides.length) choices.push(...sides);
+        if(corners.length) choices.push(...corners);
+        if(b[4] === null) choices.push(4);
+        if(choices.length) return choices[Math.floor(Math.random()*choices.length)];
+        return avail[Math.floor(Math.random()*avail.length)];
+      }
+    }
+
+    // Rare fallback: if we hit beyond rates, pick random
+    return avail[Math.floor(Math.random()*avail.length)];
+  }
+
+  // ======== AI move with thinking delay ========
+  function aiPlay(){
+    if(gameOver) return;
+    // simulate human thinking time
+    const thinkTime = Math.floor(HUMAN_AI.minThink + Math.random()*(HUMAN_AI.maxThink - HUMAN_AI.minThink));
+    setStatus(`AI is thinking...`);
+    setTimeout(() => {
+      const idx = chooseHumanLikeMove(board);
+      if(idx === null) return;
+      playMove(idx);
+    }, thinkTime);
+  }
+
+  // ======== Play / game mechanics ========
+  function playMove(index){
+    if(gameOver) return;
+    if(board[index] !== null) return;
+
+    board[index] = current;
+    updateUI();
+
+    // check winner
+    const winner = checkWinner(board);
+    if(winner){
+      gameOver = true;
+      if(winner === 'draw'){
+        setStatus(`It's a draw — restarting...`);
+        setTimeout(resetRound, 1400);
+        return;
+      } else {
+        // highlight winning line
+        const line = winLines.find(line => line.every(i => board[i] === winner));
+        if(line) highlightWin(line);
+        scores[winner]++;
+        updateUI();
+        setStatus(`Player ${winner} wins! Restarting...`);
+        setTimeout(resetRound, 1600);
+        return;
+      }
+    }
+
+    // swap
+    current = current === 'X' ? 'O' : 'X';
+    setStatus(`Player ${current}'s turn`);
+
+    // if AI mode and now it's O's turn -> AI plays
+    if(mode === 'ai' && current === 'O' && !gameOver){
+      aiPlay();
+    }
+  }
+
+  function onCellClick(e){
+    const idx = +e.currentTarget.dataset.index;
+    // If game not started, ignore clicks
+    if(mode === null) return;
+    // If local mode or player's turn in AI mode
+    if(gameOver) return;
+    if(mode === 'ai' && current === 'O') return;
+    playMove(idx);
+  }
+
+  // ======== reset/initialization ========
+  function resetRound(){
+    board = Array(9).fill(null);
+    current = 'X';
+    gameOver = false;
+    setStatus(`Player ${current}'s turn`);
+    updateUI();
+    // If AI mode and AI should start sometimes, you can implement coin flip; currently X always starts (human)
+  }
+
+  function resetScores(){
+    scores = { X:0, O:0 };
+    updateUI();
+    setStatus('Scores reset. Choose mode.');
+  }
+
+  function updateUI(){
+    for(let i=0;i<9;i++){
+      const el = boardEl.children[i];
+      el.textContent = board[i] || '';
+      el.classList.remove('x','o','disabled','win');
+      if(board[i]) el.classList.add(board[i].toLowerCase());
+      if(board[i] || gameOver) el.classList.add('disabled');
+    }
+    scoreXEl.textContent = `X: ${scores.X}`;
+    scoreOEl.textContent = `O: ${scores.O}`;
+  }
+
+  function setStatus(msg){ statusEl.textContent = msg; }
+
+  // ======== wiring UI buttons ========
+  btnAI.addEventListener('click', () => {
+    mode = 'ai';
+    resetRound();
+    setStatus(`Player ${current}'s turn — Play vs AI`);
+  });
+
+  btnLocal.addEventListener('click', () => {
+    mode = 'local';
+    resetRound();
+    setStatus(`Player ${current}'s turn — Play with Friend`);
+  });
+
+  btnReset.addEventListener('click', () => {
+    resetScores();
+  });
+
+  // ======== build board and start ========
+  createBoardUI();
+  updateUI();
+  setStatus('Choose mode to start');
+
+  // Attach click handlers for cells (delegated already on creation)
+  // But ensure they all have onCellClick bound
+  Array.from(boardEl.children).forEach(cell => {
+    cell.addEventListener('click', onCellClick);
+  });
+
+})();
+</script>
+</body>
+</html>

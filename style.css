@@ -1,0 +1,175 @@
+:root{
+  --bg:#0f1724;
+  --panel:#0b1220;
+  --accent:#00d1b2;
+  --muted:#9aa7b2;
+  --win:#ffce00;
+  --glass: rgba(255,255,255,0.03);
+  --font-sans: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+*{box-sizing:border-box}
+html,body,#board{height:100%}
+body{
+  margin:0;
+  background:linear-gradient(180deg,var(--bg),#071022 120%);
+  color:#e6eef2;
+  font-family:var(--font-sans);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:100vh;
+  padding:24px;
+}
+
+.app{
+  width:100%;
+  max-width:720px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+  border-radius:14px;
+  box-shadow: 0 10px 30px rgba(2,6,23,0.7);
+  padding:18px;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+
+header{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+}
+
+h1{margin:0;font-size:20px;letter-spacing:0.6px}
+.controls{display:flex;gap:8px;align-items:center}
+.controls select, .controls button{
+  padding:8px 10px;border-radius:8px;border:0;background:var(--glass);color:var(--muted);
+}
+.controls button{cursor:pointer}
+
+main{display:flex;flex-direction:column;gap:16px}
+
+.scoreboard{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+}
+
+.player{
+  background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));
+  padding:10px 14px;
+  border-radius:10px;
+  min-width:92px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+
+.player .label{font-weight:700}
+.player .score{font-size:20px;margin-top:6px;color:var(--accent)}
+
+.status{
+  flex:1;
+  text-align:center;
+  color:var(--muted);
+  font-weight:600;
+}
+
+.board{
+  display:grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap:12px;
+  padding:12px;
+  background:transparent;
+}
+
+.cell{
+  background: linear-gradient(180deg, rgba(255,255,255,0.012), rgba(255,255,255,0.008));
+  border-radius:12px;
+  padding:18px;
+  aspect-ratio:1/1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:48px;
+  font-weight:700;
+  color:#eaf6f2;
+  cursor:pointer;
+  user-select:none;
+  transition: transform .12s ease, box-shadow .12s ease;
+  box-shadow: 0 6px 16px rgba(1,6,12,0.5);
+}
+
+.cell:hover{transform:translateY(-4px)}
+.cell.disabled{cursor:default;opacity:.9}
+
+.cell.x{color:#7be2ff; text-shadow:0 2px 10px rgba(123,226,255,0.06)}
+.cell.o{color:#ffd0a8; text-shadow:0 2px 8px rgba(255,208,168,0.06)}
+
+.cell.win{
+  animation: pop 450ms ease;
+  box-shadow: 0 10px 30px rgba(255,206,0,0.12);
+  background: linear-gradient(180deg, rgba(255,206,0,0.06), rgba(255,206,0,0.02));
+}
+
+@keyframes pop{
+  0%{transform:scale(.9);opacity:.6}
+  60%{transform:scale(1.06)}
+  100%{transform:scale(1)}
+}
+
+.footer{display:flex;justify-content:space-between;align-items:center}
+.footer button{padding:8px 10px;border-radius:8px;border:0;background:var(--glass);color:var(--muted);cursor:pointer}
+
+footer{display:flex;justify-content:center;padding-top:6px;color:var(--muted);font-size:12px}
+
+/* responsive */
+@media (max-width:480px){
+  .cell{font-size:36px;padding:12px}
+  .player .score{font-size:18px}
+  h1{font-size:18px}
+}
+.brand-title {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--accent);
+  text-transform: uppercase;
+  text-shadow: 0 2px 6px rgba(0, 209, 178, 0.4);
+}
+.brand-title {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--accent);
+  text-transform: uppercase;
+  text-shadow: 0 2px 6px rgba(0, 209, 178, 0.4);
+}
+/* Logo Styles */
+.logo {
+    display: inline-block;
+    padding: 6px 14px;
+    background: linear-gradient(45deg, #00d1b2, #007bff);
+    border-radius: 8px;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.3);
+    margin-bottom: 10px;
+}
+
+.logo-text {
+    font-size: 18px;
+    font-weight: 800;
+    color: white;
+    letter-spacing: 1px;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.4);
+}
+
+.brand-title {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: var(--accent);
+    text-transform: uppercase;
+    text-shadow: 0 2px 6px rgba(0, 209, 178, 0.4);
+}
